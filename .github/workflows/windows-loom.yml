@@ -5,12 +5,16 @@ on:
     branches: [port/windows]
     paths:
       - .github/workflows/windows-loom.yml
+      - .gitmodules
       - packages/Loom
+      - tools/loom-windows/**
   pull_request:
     branches: [port/windows]
     paths:
       - .github/workflows/windows-loom.yml
+      - .gitmodules
       - packages/Loom
+      - tools/loom-windows/**
   workflow_dispatch:
 
 permissions:
@@ -35,8 +39,10 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             packages/Loom
+            tools/loom-windows
 
       - name: Initialize only the pinned Loom submodule
+        id: source
         run: |
           git -c core.longpaths=true submodule update --init --depth 1 --filter=blob:none -- packages/Loom
           if ($LASTEXITCODE -ne 0) { throw 'Loom checkout failed.' }
@@ -48,12 +54,17 @@ jobs:
           $actual | Set-Content -LiteralPath .build/windows-loom/loom-revision.txt
 
       - name: Install Swift on the Windows runner
+        id: swift
         uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
         with:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
 
+      - name: Test the original LoomGame regression subset and portable math
+        run: ./tools/loom-windows/Test-LoomGame.ps1
+
       - name: Build the original LoomCore target
+        if: ${{ !cancelled() && steps.source.outcome == 'success' && steps.swift.outcome == 'success' }}
         run: |
           swift --version 2>&1 | Tee-Object -FilePath .build/windows-loom/swift-version.log
           if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
@@ -62,11 +73,11 @@ jobs:
           @(
             '## Original LoomCore Windows build probe'
             ''
-            'This checks the pinned upstream target and its dependencies, not the renderer or Telegram application.'
-            'This is a build-only probe: no tests or native window are exercised.'
+            'This checks the pinned original target with port adaptations, not the renderer or Telegram application.'
+            'The separate LoomGame test subset does not establish a working LoomCore runtime or native window.'
             ''
             "Build exit code: $buildExitCode"
-          ) | Set-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($buildExitCode -ne 0) { throw "Original LoomCore build failed with exit code $buildExitCode; see the compiler log." }
 
       - name: Save the source revision and compiler output
@@ -74,6 +85,40 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: loom-core-windows-x64
+          path: .build/windows-loom/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+  loom-game-macos:
+    name: LoomGame subset and Apple SIMD oracle on macOS
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the pinned Loom source and test harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packages/Loom
+            tools/loom-windows
+
+      - name: Initialize only the pinned Loom submodule
+        run: |
+          git submodule update --init --depth 1 --filter=blob:none -- packages/Loom
+          if ($LASTEXITCODE -ne 0) { throw 'Loom checkout failed.' }
+
+      - name: Test the original LoomGame regression subset and portable math
+        run: ./tools/loom-windows/Test-LoomGame.ps1
+
+      - name: Save the source revision and test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: loom-game-macos
           path: .build/windows-loom/
           include-hidden-files: true
           if-no-files-found: warn

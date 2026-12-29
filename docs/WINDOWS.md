@@ -20,7 +20,7 @@ The `Windows Swift port` GitHub Actions workflow builds and tests these existing
 
 Windows CI uses the `windows-2022` x64 runner, which already has MSVC and the Windows SDK, and installs the official Swift `6.4.4` toolchain on that runner. A separate `macos-15` job tests the same packages with the runner's Swift toolchain. This macOS job is not proof of deployment compatibility with macOS 10.13.
 
-Both selected packages are self-contained. Their CI checkout intentionally omits unrelated packages, media, and submodules. It does not build Loom or the Telegram app. The existing Loom and Telegram-iOS gitlinks are unchanged; initialize their pinned sources before work that builds those components.
+Both selected packages are self-contained. Their CI checkout intentionally omits unrelated packages, media, and submodules. It does not build Loom or the Telegram app. The separate engine workflow below initializes Loom; Telegram-iOS remains at its original pin.
 
 ## Run and inspect CI
 
@@ -41,9 +41,25 @@ Reports are written under `.build/windows-port/`, which is ignored by Git. A fai
 
 ## Loom build probe
 
-The separate `Windows Loom build probe` workflow initializes only `packages/Loom` at the committed gitlink and runs `swift build --target LoomCore --configuration release` on Windows. It uses the same Swift toolchain as the portable-package workflow. Its concurrency group is separate, so starting the probe does not cancel the pending macOS verification.
+The separate `Windows Loom build probe` workflow initializes only `packages/Loom` at the committed gitlink and runs `swift build --target LoomCore --configuration release` on Windows. It uses the same Swift toolchain as the portable-package workflow. Its concurrency group and path filters are separate, so engine pushes do not cancel portable-package checks.
 
-This is a baseline build of the original engine, not a claim that Loom already supports Windows. Compilation failures remain failures and identify platform dependencies to port. The `loom-core-windows-x64` artifact contains the exact source revision, Swift version, and compiler log. The probe does not run engine tests, build `LoomUI`, render screens, or produce a Telegram executable.
+The baseline at upstream Loom revision `2bd5d6bfd3d170f2041bcc1e3e046d9d4307e6ed` failed in `LoomGame` with `no such module 'simd'`. The engine port lives in <https://github.com/JettaXP/LoomWindows>, branch `port/windows`. The submodule URL points to that fork, and its gitlink pins the engine changes. The official Loom repository is not modified.
+
+`LoomSIMD` supplies only the Float-vector operations needed by `LoomGame`, using Swift's standard SIMD types. Windows imports that module; macOS keeps Apple's `simd` path and the original camera, navigation, and platformer algorithms. This is not a complete replacement for the Apple SIMD library.
+
+Before the Windows core build, `tools/loom-windows/Test-LoomGame.ps1` runs a Release regression subset. The normal Loom test graph pulls in Apple UI targets, so this harness creates a fresh temporary Swift package from byte-identical pinned sources. It includes all `LoomGame` sources, the portable math target, and the original `CoreTests`, `PathfindingTests`, and `NavGridTests`, plus math regression tests. It records SHA-256 source hashes, requires a nonempty xUnit report with no failures or skips, and verifies that all four suites ran. It does not edit the copied code. Tiled-import/Compression tests and the full `LoomTests`/`LoomUITests` suites are outside this subset.
+
+A separate `macos-15` job runs the same subset with the runner's Swift toolchain. On macOS, math tests also compare the portable functions with Apple's SIMD implementation. A queued or cancelled job is not a successful regression check. This job does not establish macOS 10.13 deployment support or renderer compatibility.
+
+Compilation failures remain failures and identify the next platform dependency to port. The core build still runs if the game tests fail, provided source checkout and toolchain setup succeeded. The `loom-core-windows-x64` and `loom-game-macos` artifacts contain the source revision, source hashes, Swift version, and available logs/xUnit reports. Neither artifact is a Telegram executable. This workflow does not build `LoomUI`, render screens, or exercise a native window.
+
+With an existing Swift toolchain and PowerShell 7, run the subset with:
+
+```powershell
+./tools/loom-windows/Test-LoomGame.ps1
+```
+
+The harness requires a clean Loom checkout matching the committed gitlink. Reports go to `.build/windows-loom/`; an existing xUnit file must be moved before a new run to prevent stale results.
 
 ## Not yet ported
 
@@ -55,4 +71,4 @@ The next milestone is a verified Windows build of the pinned Loom runtime and a 
 
 ## Reversibility
 
-The port uses a separate branch and additive CI tooling. No submodule revisions or original application entry points are changed. The first geometry adaptation only gates a platform import, and macOS retains its original framework path. Reverting the Windows commits restores the original source and build layout without changing user data.
+The port uses separate branches and additive CI tooling. Loom's fork URL and gitlink are changed intentionally; other submodule pins and original application entry points are unchanged. Engine changes are committed inside the submodule, not copied over the engine or substituted with a new implementation. macOS retains its original framework paths. Reverting the Windows commits restores the original source and submodule layout without changing user data.

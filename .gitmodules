@@ -37,7 +37,7 @@
 	url = https://github.com/dkaraush/tinyasr.git
 [submodule "packages/Loom"]
 	path = packages/Loom
-	url = https://github.com/TelegramMessenger/Loom.git
+	url = https://github.com/JettaXP/LoomWindows.git
 [submodule "tools/agent-harness"]
 	path = tools/agent-harness
 	url = https://github.com/TelegramMessenger/Dictator.git
