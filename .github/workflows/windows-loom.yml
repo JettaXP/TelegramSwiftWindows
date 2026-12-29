@@ -85,6 +85,37 @@ jobs:
           ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($buildExitCode -ne 0) { throw "Original LoomCore build failed with exit code $buildExitCode; see the compiler log." }
 
+      - name: Build pinned zlib for the original Tiled importer
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $reports = Join-Path $PWD '.build/windows-loom'
+          $source = Join-Path $env:RUNNER_TEMP 'loom-zlib-1.4-source'
+          $build = Join-Path $env:RUNNER_TEMP 'loom-zlib-1.4-build'
+          $install = Join-Path $env:RUNNER_TEMP 'loom-zlib-1.4-install'
+          $pin = '99623ef7097352da7993ba614161fd6a311e046e'
+          git clone --no-checkout --filter=blob:none https://github.com/madler/zlib.git $source 2>&1 | Tee-Object -FilePath (Join-Path $reports 'zlib-checkout.log')
+          if ($LASTEXITCODE -ne 0) { throw 'zlib source checkout failed.' }
+          git -C $source checkout --detach $pin 2>&1 | Tee-Object -FilePath (Join-Path $reports 'zlib-checkout.log') -Append
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned zlib checkout failed.' }
+          $revision = git -C $source rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $revision -ne $pin) { throw 'zlib source does not match the committed dependency pin.' }
+          $revision | Set-Content -LiteralPath (Join-Path $reports 'zlib-revision.txt') -Encoding utf8
+          cmake -S $source -B $build -G 'Visual Studio 17 2022' -A x64 "-DCMAKE_INSTALL_PREFIX=$install" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL -DZLIB_BUILD_TESTING=OFF -DZLIB_BUILD_SHARED=OFF -DZLIB_BUILD_STATIC=ON -DZLIB_INSTALL=ON 2>&1 | Tee-Object -FilePath (Join-Path $reports 'zlib-configure.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned zlib configuration failed.' }
+          cmake --build $build --config Release --target zlibstatic --parallel 2 2>&1 | Tee-Object -FilePath (Join-Path $reports 'zlib-build.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned zlib Release build failed.' }
+          cmake --install $build --config Release 2>&1 | Tee-Object -FilePath (Join-Path $reports 'zlib-install.log')
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned zlib installation failed.' }
+          $hashes = foreach ($relative in @('include/zlib.h', 'include/zconf.h', 'lib/libzs.lib')) {
+            $path = Join-Path $install $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing pinned zlib output: $relative" }
+            [ordered]@{ path = $relative; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+          }
+          $hashes | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $reports 'zlib-install-hashes.json') -Encoding utf8
+          "LOOM_WINDOWS_ZLIB_ROOT=$install" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+
       - name: Build the original LoomCompiler target
         if: ${{ !cancelled() && steps.core.outcome == 'success' }}
         run: ./tools/loom-windows/Build-LoomCompiler.ps1

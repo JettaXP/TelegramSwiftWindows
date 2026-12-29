@@ -21,7 +21,7 @@ New-Item -ItemType Directory -Path $reports -Force | Out-Null
 $revision | Set-Content -LiteralPath (Join-Path $reports 'compiler-loom-revision.txt') -Encoding utf8
 $files = @(
     Get-Item -LiteralPath (Join-Path $loom 'Package.swift')
-    foreach ($module in @('LoomCore', 'LoomAtomic', 'LoomGame', 'LoomWireBytes', 'LoomSIMD', 'LoomGeometry', 'LoomLayoutMath', 'LoomCompiler', 'LoomTiledImport')) {
+    foreach ($module in @('LoomCore', 'LoomAtomic', 'LoomGame', 'LoomWireBytes', 'LoomSIMD', 'LoomGeometry', 'LoomLayoutMath', 'LoomCompiler', 'LoomTiledImport', 'WindowsZlib')) {
         Get-ChildItem -LiteralPath (Join-Path $loom "Sources/$module") -File -Recurse
     }
 )
@@ -42,7 +42,16 @@ $log = Join-Path $reports 'LoomCompiler-build.log'
 if (Test-Path -LiteralPath $log) { throw 'Refusing to use an existing compiler log; move it before rerunning.' }
 swift --version 2>&1 | Tee-Object -FilePath (Join-Path $reports 'compiler-swift-version.log')
 if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
-swift build --package-path $loom --target LoomCompiler --configuration release 2>&1 | Tee-Object -FilePath $log
+$buildArguments = @('build', '--package-path', $loom, '--target', 'LoomCompiler', '--configuration', 'release')
+if ($IsWindows) {
+    $zlib = $env:LOOM_WINDOWS_ZLIB_ROOT
+    if (-not $zlib) { throw 'LOOM_WINDOWS_ZLIB_ROOT must identify the prepared Windows zlib installation.' }
+    foreach ($relative in @('include/zlib.h', 'include/zconf.h', 'lib/libzs.lib')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $zlib $relative) -PathType Leaf)) { throw "Missing Windows zlib input: $relative" }
+    }
+    $buildArguments += @('--build-system', 'native', '-Xcc', "-I$(Join-Path $zlib 'include')", '-Xlinker', "/LIBPATH:$(Join-Path $zlib 'lib')")
+}
+swift @buildArguments 2>&1 | Tee-Object -FilePath $log
 $buildExitCode = $LASTEXITCODE
 $resolution = Join-Path $loom 'Package.resolved'
 if (Test-Path -LiteralPath $resolution) {
@@ -51,6 +60,10 @@ if (Test-Path -LiteralPath $resolution) {
 $changes = @(git -C $loom status --porcelain 2>&1)
 $statusExitCode = $LASTEXITCODE
 @("Git status exit code: $statusExitCode") + $changes | Set-Content -LiteralPath (Join-Path $reports 'compiler-git-status.log') -Encoding utf8
+$rootPlist = Join-Path $loom 'Info.plist'
+if (Test-Path -LiteralPath $rootPlist -PathType Leaf) {
+    Copy-Item -LiteralPath $rootPlist -Destination (Join-Path $reports 'compiler-root-Info.plist')
+}
 foreach ($entry in $hashes) {
     if ((Get-FileHash -LiteralPath (Join-Path $loom $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256) { throw "Source changed during compiler build: $($entry.path)" }
 }
