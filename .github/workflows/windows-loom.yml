@@ -64,6 +64,7 @@ jobs:
         run: ./tools/loom-windows/Test-LoomGame.ps1
 
       - name: Build the original LoomCore target
+        id: core
         if: ${{ !cancelled() && steps.source.outcome == 'success' && steps.swift.outcome == 'success' }}
         run: |
           swift --version 2>&1 | Tee-Object -FilePath .build/windows-loom/swift-version.log
@@ -79,6 +80,10 @@ jobs:
             "Build exit code: $buildExitCode"
           ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($buildExitCode -ne 0) { throw "Original LoomCore build failed with exit code $buildExitCode; see the compiler log." }
+
+      - name: Test the original LoomCore runtime product
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        run: ./tools/loom-windows/Test-LoomCore.ps1
 
       - name: Save the source revision and compiler output
         if: always()
@@ -113,6 +118,10 @@ jobs:
 
       - name: Test original LoomGame and portable SIMD/geometry/layout math
         run: ./tools/loom-windows/Test-LoomGame.ps1
+
+      - name: Test the original LoomCore runtime product
+        if: ${{ !cancelled() && success() }}
+        run: ./tools/loom-windows/Test-LoomCore.ps1
 
       - name: Save the source revision and test reports
         if: always()
