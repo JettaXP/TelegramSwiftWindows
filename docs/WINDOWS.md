@@ -39,6 +39,12 @@ With an existing Swift toolchain and PowerShell 7, the same checks can be run fr
 
 Reports are written under `.build/windows-port/`, which is ignored by Git. A failed build, failed test, or empty test report fails the check.
 
+## Loom build probe
+
+The separate `Windows Loom build probe` workflow initializes only `packages/Loom` at the committed gitlink and runs `swift build --target LoomCore --configuration release` on Windows. It uses the same Swift toolchain as the portable-package workflow. Its concurrency group is separate, so starting the probe does not cancel the pending macOS verification.
+
+This is a baseline build of the original engine, not a claim that Loom already supports Windows. Compilation failures remain failures and identify platform dependencies to port. The `loom-core-windows-x64` artifact contains the exact source revision, Swift version, and compiler log. The probe does not run engine tests, build `LoomUI`, render screens, or produce a Telegram executable.
+
 ## Not yet ported
 
 There is no Windows Telegram app executable yet. AppKit, Core Animation rendering, native text controls, XPC services and sandboxing, networking and storage dependencies, and application integration still need Windows implementations or adaptations. Original Swift logic and Loom screen documents remain the source of truth; screens must not be recreated in an unrelated UI framework.

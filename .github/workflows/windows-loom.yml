@@ -1,0 +1,80 @@
+name: Windows Loom build probe
+
+on:
+  push:
+    branches: [port/windows]
+    paths:
+      - .github/workflows/windows-loom.yml
+      - packages/Loom
+  pull_request:
+    branches: [port/windows]
+    paths:
+      - .github/workflows/windows-loom.yml
+      - packages/Loom
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-loom-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  loom-core:
+    name: Original LoomCore on Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the pinned Loom source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packages/Loom
+
+      - name: Initialize only the pinned Loom submodule
+        run: |
+          git -c core.longpaths=true submodule update --init --depth 1 --filter=blob:none -- packages/Loom
+          if ($LASTEXITCODE -ne 0) { throw 'Loom checkout failed.' }
+          $pin = (git ls-tree HEAD packages/Loom).Split()[2]
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the Loom gitlink.' }
+          $actual = git -C packages/Loom rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $pin) { throw 'Loom checkout does not match the gitlink.' }
+          New-Item -ItemType Directory -Path .build/windows-loom -Force | Out-Null
+          $actual | Set-Content -LiteralPath .build/windows-loom/loom-revision.txt
+
+      - name: Install Swift on the Windows runner
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+
+      - name: Build the original LoomCore target
+        run: |
+          swift --version 2>&1 | Tee-Object -FilePath .build/windows-loom/swift-version.log
+          if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
+          swift build --package-path packages/Loom --target LoomCore --configuration release 2>&1 | Tee-Object -FilePath .build/windows-loom/LoomCore-build.log
+          $buildExitCode = $LASTEXITCODE
+          @(
+            '## Original LoomCore Windows build probe'
+            ''
+            'This checks the pinned upstream target and its dependencies, not the renderer or Telegram application.'
+            'This is a build-only probe: no tests or native window are exercised.'
+            ''
+            "Build exit code: $buildExitCode"
+          ) | Set-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          if ($buildExitCode -ne 0) { throw "Original LoomCore build failed with exit code $buildExitCode; see the compiler log." }
+
+      - name: Save the source revision and compiler output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: loom-core-windows-x64
+          path: .build/windows-loom/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
