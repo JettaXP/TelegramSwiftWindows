@@ -48,11 +48,13 @@ $resolution = Join-Path $loom 'Package.resolved'
 if (Test-Path -LiteralPath $resolution) {
     Copy-Item -LiteralPath $resolution -Destination (Join-Path $reports 'compiler-Package.resolved')
 }
+$changes = @(git -C $loom status --porcelain 2>&1)
+$statusExitCode = $LASTEXITCODE
+@("Git status exit code: $statusExitCode") + $changes | Set-Content -LiteralPath (Join-Path $reports 'compiler-git-status.log') -Encoding utf8
 foreach ($entry in $hashes) {
     if ((Get-FileHash -LiteralPath (Join-Path $loom $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256) { throw "Source changed during compiler build: $($entry.path)" }
 }
-$changes = git -C $loom status --porcelain
-if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Loom sources changed during the compiler build.' }
+if ($statusExitCode -ne 0 -or $changes.Count -gt 0) { throw 'Loom sources changed during the compiler build or Git status failed; see compiler-git-status.log.' }
 $summary = @(
     '## Original LoomCompiler Windows build'
     ''
