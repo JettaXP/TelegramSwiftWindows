@@ -60,7 +60,7 @@ jobs:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
 
-      - name: Test original LoomGame and portable SIMD/geometry
+      - name: Test original LoomGame and portable SIMD/geometry/layout math
         run: ./tools/loom-windows/Test-LoomGame.ps1
 
       - name: Build the original LoomCore target
@@ -111,7 +111,7 @@ jobs:
           git submodule update --init --depth 1 --filter=blob:none -- packages/Loom
           if ($LASTEXITCODE -ne 0) { throw 'Loom checkout failed.' }
 
-      - name: Test original LoomGame and portable SIMD/geometry
+      - name: Test original LoomGame and portable SIMD/geometry/layout math
         run: ./tools/loom-windows/Test-LoomGame.ps1
 
       - name: Save the source revision and test reports

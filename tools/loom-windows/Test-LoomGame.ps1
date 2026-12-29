@@ -24,9 +24,11 @@ $revision | Set-Content -LiteralPath (Join-Path $reports 'loom-revision.txt') -E
 $files = @(
     Get-ChildItem -LiteralPath (Join-Path $loom 'Sources/LoomSIMD') -Filter '*.swift' -File
     Get-ChildItem -LiteralPath (Join-Path $loom 'Sources/LoomGeometry') -Filter '*.swift' -File
+    Get-ChildItem -LiteralPath (Join-Path $loom 'Sources/LoomLayoutMath') -Filter '*.swift' -File
     Get-ChildItem -LiteralPath (Join-Path $loom 'Sources/LoomGame') -Filter '*.swift' -File
     Get-ChildItem -LiteralPath (Join-Path $loom 'Tests/LoomSIMDTests') -Filter '*.swift' -File
     Get-ChildItem -LiteralPath (Join-Path $loom 'Tests/LoomGeometryTests') -Filter '*.swift' -File
+    Get-ChildItem -LiteralPath (Join-Path $loom 'Tests/LoomLayoutMathTests') -Filter '*.swift' -File
     Get-Item -LiteralPath (Join-Path $loom 'Tests/LoomGameTests/CoreTests.swift')
     Get-Item -LiteralPath (Join-Path $loom 'Tests/LoomGameTests/PathfindingTests.swift')
     Get-Item -LiteralPath (Join-Path $loom 'Tests/LoomGameTests/NavGridTests.swift')
@@ -53,9 +55,11 @@ let package = Package(
     targets: [
         .target(name: "LoomSIMD"),
         .target(name: "LoomGeometry"),
+        .target(name: "LoomLayoutMath"),
         .target(name: "LoomGame", dependencies: [.target(name: "LoomSIMD", condition: .when(platforms: [.windows]))]),
         .testTarget(name: "LoomSIMDTests", dependencies: ["LoomSIMD"]),
         .testTarget(name: "LoomGeometryTests", dependencies: ["LoomGeometry"]),
+        .testTarget(name: "LoomLayoutMathTests", dependencies: ["LoomLayoutMath"]),
         .testTarget(name: "LoomGameTests", dependencies: ["LoomGame", .target(name: "LoomSIMD", condition: .when(platforms: [.windows]))]),
     ]
 )
@@ -79,7 +83,7 @@ $cases = @($results.SelectNodes('//testcase'))
 $failed = @($results.SelectNodes('//testcase[failure or error]'))
 $skipped = @($results.SelectNodes('//testcase[skipped]'))
 if ($cases.Count -eq 0 -or $failed.Count -gt 0 -or $skipped.Count -gt 0) { throw 'The xUnit report is empty or contains failures, errors, or skipped tests.' }
-foreach ($suite in @('VectorMathTests', 'AffineTransformTests', 'CoreTests', 'PathfindingTests', 'NavGridTests')) {
+foreach ($suite in @('VectorMathTests', 'AffineTransformTests', 'RowOffsetMathTests', 'CoreTests', 'PathfindingTests', 'NavGridTests')) {
     $suiteCases = @($cases | Where-Object { $_.classname -match "(^|\.)$suite$" })
     if ($suiteCases.Count -eq 0) { throw "The report contains no test cases from $suite." }
 }
@@ -89,8 +93,9 @@ $summary = @(
     ''
     "Loom revision: $revision"
     "Release tests: $($cases.Count); failures: $($failed.Count); skipped: $($skipped.Count)."
-    'The temporary package uses byte-identical pinned LoomGame, LoomSIMD, and LoomGeometry sources plus CoreTests, PathfindingTests, NavGridTests, VectorMathTests, and AffineTransformTests.'
-    'Apple SIMD and affine-value oracle checks run only where the corresponding Apple modules exist.'
+    'The temporary package uses byte-identical pinned LoomGame, LoomSIMD, LoomGeometry, and LoomLayoutMath sources plus CoreTests, PathfindingTests, NavGridTests, VectorMathTests, AffineTransformTests, and RowOffsetMathTests.'
+    'Apple SIMD, affine-value, and Accelerate oracle checks run only where the corresponding Apple modules exist. Array-based Accelerate oracles require macOS 10.15.'
+    'Layout math tests do not execute LayoutEngine refill/reflow, measured-zero correction, invalidation, or the runtime.'
     'Tiled-import, Compression, renderer, full engine suites, application integration, and macOS 10.13 deployment are not checked here.'
 )
 if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
