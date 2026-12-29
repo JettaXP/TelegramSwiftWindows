@@ -28,7 +28,7 @@ jobs:
   loom-core:
     name: Original LoomCore on Windows x64
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
