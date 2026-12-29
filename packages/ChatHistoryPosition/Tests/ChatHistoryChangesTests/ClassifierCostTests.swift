@@ -1,4 +1,5 @@
 import XCTest
+import CoreFoundation
 import ChatHistoryChanges
 
 final class ClassifierCostTests: XCTestCase {
