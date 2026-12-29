@@ -67,10 +67,14 @@ jobs:
         id: core
         if: ${{ !cancelled() && steps.source.outcome == 'success' && steps.swift.outcome == 'success' }}
         run: |
+          ./tools/loom-windows/Test-LoomCore.ps1 -PrepareOnly
           swift --version 2>&1 | Tee-Object -FilePath .build/windows-loom/swift-version.log
           if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
           swift build --package-path packages/Loom --target LoomCore --configuration release 2>&1 | Tee-Object -FilePath .build/windows-loom/LoomCore-build.log
           $buildExitCode = $LASTEXITCODE
+          if (Test-Path -LiteralPath packages/Loom/Package.resolved) {
+            Copy-Item -LiteralPath packages/Loom/Package.resolved -Destination .build/windows-loom/build-Package.resolved
+          }
           @(
             '## Original LoomCore Windows build probe'
             ''

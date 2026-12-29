@@ -77,7 +77,8 @@ if (-not (Test-Path -LiteralPath $report)) { throw 'Swift produced no runtime xU
 $cases = @($results.SelectNodes('//testcase'))
 $failed = @($results.SelectNodes('//testcase[failure or error or skipped]'))
 $runtimeCases = @($cases | Where-Object { $_.classname -match '(^|\.)RuntimePortabilityTests$' })
-if ($cases.Count -eq 0 -or $failed.Count -gt 0 -or $runtimeCases.Count -ne 8) { throw 'The runtime xUnit report is empty, incomplete, or contains failures, errors, or skipped tests.' }
+$formattingCases = @($cases | Where-Object { $_.classname -match '(^|\.)FormattingPortabilityTests$' })
+if ($cases.Count -ne 15 -or $failed.Count -gt 0 -or $runtimeCases.Count -ne 8 -or $formattingCases.Count -ne 7) { throw 'The runtime xUnit report is empty, incomplete, or contains failures, errors, or skipped tests.' }
 
 $summary = @(
     '## Original LoomCore runtime portability tests'
@@ -86,6 +87,7 @@ $summary = @(
     "Release runtime tests: $($cases.Count); failures, errors, or skips: $($failed.Count)."
     'The test package depends on the original pinned LoomCore product and its original dependency graph; production sources are not copied or replaced.'
     'The tests exercise handler/state/element updates, SHA-256 and UUID byte compatibility, input bounds, profiler timing, trace-clock origin, physics-field execution, and the platform trust gate.'
+    'Seven formatting cases also exercise locale/time-zone propagation, explicit relative-date references, duration units, decimal file-size scaling and fractional precision, the full finite file-size range, invalid inputs, and concurrent calls.'
     'This does not test the compiler, layout integration, renderer, native controls, isolation implementation, full engine suites, Telegram application, or macOS 10.13 deployment.'
 )
 if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
