@@ -155,6 +155,23 @@ jobs:
           git submodule update --init --depth 1 --filter=blob:none -- packages/Loom
           if ($LASTEXITCODE -ne 0) { throw 'Loom checkout failed.' }
 
+      - name: Install Swift on the macOS runner
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+
+      - name: Verify the macOS Swift toolchain
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $reports = Join-Path $PWD '.build/windows-loom'
+          New-Item -ItemType Directory -Path $reports -Force | Out-Null
+          $version = @(swift --version 2>&1 | Tee-Object -FilePath (Join-Path $reports 'macos-toolchain-version.log'))
+          if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
+          $text = $version -join "`n"
+          if ($text -notmatch '(?m)^(?:Apple )?Swift version 6\.4\.4(?: |$)' -or $text -notmatch '(?m)^Target: (?:arm64|x86_64)-apple-macosx[0-9.]+') { throw 'The Apple regression job requires the pinned Swift 6.4.4 macOS toolchain.' }
+
       - name: Test original LoomGame and portable SIMD/geometry/layout math
         run: ./tools/loom-windows/Test-LoomGame.ps1
 
