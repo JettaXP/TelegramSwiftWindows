@@ -10,5 +10,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "ChatActivityGeometry"),
+        .testTarget(name: "ChatActivityGeometryTests", dependencies: ["ChatActivityGeometry"]),
     ]
 )

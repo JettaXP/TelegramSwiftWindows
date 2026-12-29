@@ -1,0 +1,73 @@
+name: Windows Swift port
+
+on:
+  push:
+    branches: [port/windows]
+    paths:
+      - .github/workflows/windows-swift.yml
+      - packages/ChatActivityGeometry/**
+      - packages/ChatHistoryPosition/**
+      - tools/windows/**
+  pull_request:
+    branches: [port/windows]
+    paths:
+      - .github/workflows/windows-swift.yml
+      - packages/ChatActivityGeometry/**
+      - packages/ChatHistoryPosition/**
+      - tools/windows/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-swift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable-packages:
+    name: ${{ matrix.name }} portable packages
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-2022
+            artifact: windows-x64
+          - name: macOS
+            runner: macos-15
+            artifact: macos
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the original packages
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            packages/ChatActivityGeometry
+            packages/ChatHistoryPosition
+            tools/windows
+
+      - name: Install Swift on the Windows runner
+        if: runner.os == 'Windows'
+        uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+
+      - name: Build and test the portable packages
+        run: ./tools/windows/Test-PortablePackages.ps1
+
+      - name: Save build logs and test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: swift-port-${{ matrix.artifact }}
+          path: .build/windows-port/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,9 +1,12 @@
 import XCTest
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 import ChatHistoryPosition
 import ChatHistoryPositionLab
 
 final class CurveTests: XCTestCase {
+#if canImport(QuartzCore)
     private func controlPoints(_ function: CAMediaTimingFunction) -> (x1: Double, y1: Double, x2: Double, y2: Double) {
         var first: [Float] = [0, 0]
         var second: [Float] = [0, 0]
@@ -45,6 +48,7 @@ final class CurveTests: XCTestCase {
             x += 0.0125
         }
     }
+#endif
 
     func testEaseOutValues() {
         let expected: [(Double, Double)] = [(0, 0), (0.25, 0.3781381308), (0.5, 0.6846431874), (0.75, 0.9065353493), (1, 1)]
@@ -87,8 +91,8 @@ final class CurveTests: XCTestCase {
     }
 
     func testMaximumSlopes() {
-        let ease = coreAnimationEaseOut
-        let navigation = loomNavigation
+        let ease = PositionCurves.easeOutControlPoints
+        let navigation = PositionCurves.navigationControlPoints
         let easeOutBound = ease.y2 / ease.x2
         let navigationBound = navigation.y1 / navigation.x1
         XCTAssertEqual(easeOutBound, 1.7241, accuracy: 1e-4)
