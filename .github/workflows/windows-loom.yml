@@ -124,6 +124,10 @@ jobs:
         if: ${{ !cancelled() && steps.core.outcome == 'success' }}
         run: ./tools/loom-windows/Test-LoomCore.ps1
 
+      - name: Test original compiler, Tiled linking, and layout products
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        run: ./tools/loom-windows/Test-LoomCompiler.ps1
+
       - name: Save the source revision and compiler output
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -178,6 +182,10 @@ jobs:
       - name: Test the original LoomCore runtime product
         if: ${{ !cancelled() && success() }}
         run: ./tools/loom-windows/Test-LoomCore.ps1
+
+      - name: Test original compiler, Tiled linking, and layout products
+        if: ${{ !cancelled() && success() }}
+        run: ./tools/loom-windows/Test-LoomCompiler.ps1
 
       - name: Save the source revision and test reports
         if: always()
