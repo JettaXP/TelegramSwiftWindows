@@ -142,6 +142,8 @@ jobs:
     name: Loom portability subset and Apple framework oracles on macOS
     runs-on: macos-15
     timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     defaults:
       run:
         shell: pwsh
@@ -175,6 +177,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
           $text = $version -join "`n"
           if ($text -notmatch '(?m)^(?:Apple )?Swift version 6\.4\.4(?: |$)' -or $text -notmatch '(?m)^Target: (?:arm64|x86_64)-apple-macosx[0-9.]+') { throw 'The Apple regression job requires the pinned Swift 6.4.4 macOS toolchain.' }
+          $sdk = @(xcrun --sdk macosx --show-sdk-version 2>&1 | Tee-Object -FilePath (Join-Path $reports 'macos-sdk-version.log'))
+          if ($LASTEXITCODE -ne 0 -or ($sdk -join "`n").Trim() -cne '26.2') { throw 'The Apple regression job requires the selected Xcode 26.2 macOS SDK.' }
+          $sdkPath = @(xcrun --sdk macosx --show-sdk-path 2>&1 | Tee-Object -FilePath (Join-Path $reports 'macos-sdk-path.log'))
+          $expectedSDKs = @("$env:DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk", "$env:DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk")
+          if ($LASTEXITCODE -ne 0 -or ($sdkPath -join "`n").Trim() -cnotin $expectedSDKs) { throw 'The macOS SDK must come from the selected Xcode developer directory.' }
 
       - name: Test original LoomGame and portable SIMD/geometry/layout math
         run: ./tools/loom-windows/Test-LoomGame.ps1
