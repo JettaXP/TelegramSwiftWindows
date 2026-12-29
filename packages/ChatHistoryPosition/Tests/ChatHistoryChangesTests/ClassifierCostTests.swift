@@ -1,5 +1,5 @@
 import XCTest
-import CoreFoundation
+import Foundation
 import ChatHistoryChanges
 
 final class ClassifierCostTests: XCTestCase {
@@ -20,9 +20,9 @@ final class ClassifierCostTests: XCTestCase {
         var samples: [Double] = []
         var changes = HistoryChangeClassifier.classify(previous: previous, next: next, viewport: viewport)
         for _ in 0 ..< 9 {
-            let start = CFAbsoluteTimeGetCurrent()
+            let start = Date.timeIntervalSinceReferenceDate
             changes = HistoryChangeClassifier.classify(previous: previous, next: next, viewport: viewport)
-            samples.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
+            samples.append((Date.timeIntervalSinceReferenceDate - start) * 1000)
         }
         XCTAssertEqual(changes.arrivals, [90_000, 20_001])
         XCTAssertTrue(changes.events.contains(.deleted([19_500, 15_000], .above)))
@@ -33,9 +33,9 @@ final class ClassifierCostTests: XCTestCase {
         let smallNext = [incoming(20_001)] + small
         var smallSamples: [Double] = []
         for _ in 0 ..< 9 {
-            let start = CFAbsoluteTimeGetCurrent()
+            let start = Date.timeIntervalSinceReferenceDate
             _ = HistoryChangeClassifier.classify(previous: small, next: smallNext, viewport: viewport)
-            smallSamples.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
+            smallSamples.append((Date.timeIntervalSinceReferenceDate - start) * 1000)
         }
         let thousand = median(smallSamples)
         print("historyChanges classify rows=10000 medianMs=\(String(format: "%.3f", tenThousand)) rows=1000 medianMs=\(String(format: "%.3f", thousand))")
