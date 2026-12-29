@@ -89,6 +89,10 @@ jobs:
         if: ${{ !cancelled() && steps.core.outcome == 'success' }}
         run: ./tools/loom-windows/Test-LoomCore.ps1
 
+      - name: Build the original LoomCompiler target
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        run: ./tools/loom-windows/Build-LoomCompiler.ps1
+
       - name: Save the source revision and compiler output
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
