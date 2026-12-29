@@ -28,7 +28,7 @@ jobs:
   loom-core:
     name: Original LoomCore on Windows x64
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
@@ -85,13 +85,13 @@ jobs:
           ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($buildExitCode -ne 0) { throw "Original LoomCore build failed with exit code $buildExitCode; see the compiler log." }
 
-      - name: Test the original LoomCore runtime product
-        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
-        run: ./tools/loom-windows/Test-LoomCore.ps1
-
       - name: Build the original LoomCompiler target
         if: ${{ !cancelled() && steps.core.outcome == 'success' }}
         run: ./tools/loom-windows/Build-LoomCompiler.ps1
+
+      - name: Test the original LoomCore runtime product
+        if: ${{ !cancelled() && steps.core.outcome == 'success' }}
+        run: ./tools/loom-windows/Test-LoomCore.ps1
 
       - name: Save the source revision and compiler output
         if: always()
