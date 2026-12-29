@@ -66,7 +66,7 @@ swift --version 2>&1 | Tee-Object -FilePath (Join-Path $reports 'game-swift-vers
 if ($LASTEXITCODE -ne 0) { throw 'Swift version check failed.' }
 $report = Join-Path $reports 'LoomGame-tests.xml'
 if (Test-Path -LiteralPath $report) { throw 'Refusing to use an existing test report; move it before rerunning.' }
-swift test --package-path $package --configuration release --xunit-output $report 2>&1 | Tee-Object -FilePath (Join-Path $reports 'LoomGame-tests.log')
+swift test --package-path $package --configuration release --parallel --num-workers 1 --disable-swift-testing --xunit-output $report 2>&1 | Tee-Object -FilePath (Join-Path $reports 'LoomGame-tests.log')
 $testExitCode = $LASTEXITCODE
 if ($testExitCode -ne 0) { throw "LoomGame tests failed with exit code $testExitCode; see LoomGame-tests.log." }
 if (-not (Test-Path -LiteralPath $report)) { throw 'Swift produced no xUnit report.' }
