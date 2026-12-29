@@ -60,7 +60,7 @@ jobs:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
 
-      - name: Test the original LoomGame regression subset and portable math
+      - name: Test original LoomGame and portable SIMD/geometry
         run: ./tools/loom-windows/Test-LoomGame.ps1
 
       - name: Build the original LoomCore target
@@ -91,7 +91,7 @@ jobs:
           retention-days: 14
 
   loom-game-macos:
-    name: LoomGame subset and Apple SIMD oracle on macOS
+    name: Loom portability subset and Apple framework oracles on macOS
     runs-on: macos-15
     timeout-minutes: 25
     defaults:
@@ -111,7 +111,7 @@ jobs:
           git submodule update --init --depth 1 --filter=blob:none -- packages/Loom
           if ($LASTEXITCODE -ne 0) { throw 'Loom checkout failed.' }
 
-      - name: Test the original LoomGame regression subset and portable math
+      - name: Test original LoomGame and portable SIMD/geometry
         run: ./tools/loom-windows/Test-LoomGame.ps1
 
       - name: Save the source revision and test reports
